@@ -1425,6 +1425,7 @@
       if (updates.description !== undefined) tx.description = String(updates.description).trim();
       if (updates.paymentSourceId !== undefined) tx.paymentSourceId = updates.paymentSourceId;
       if (updates.targetId !== undefined) tx.targetId = updates.targetId;
+      if (updates.section !== undefined && updates.section) tx.section = updates.section;
       if (updates.categoryId !== undefined) tx.categoryId = updates.categoryId;
       if (updates.categoryName !== undefined && String(updates.categoryName).trim()) {
         tx.categoryName = String(updates.categoryName).trim();

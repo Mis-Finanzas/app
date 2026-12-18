@@ -958,6 +958,42 @@
     const tx = store.state.transactions.find((t) => t.id === txId);
     if (!tx) return;
     const isDebtPay = tx.section === 'creditos';
+    const isTransfer = tx.section === 'transferencia';
+    const canEditCategory = !isDebtPay && !isTransfer;
+    const isExpense = tx.section === 'facturas' || tx.section === 'gastos';
+
+    function buildEditCategoryOptions(dateStr, selectedId, selectedName) {
+      let yr = tx.year;
+      let mo = tx.month;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) {
+        const [yS, mS] = dateStr.split('-');
+        yr = Number(yS) || yr;
+        mo = Math.min(11, Math.max(0, (Number(mS) || 1) - 1));
+      }
+      store.ensureYear(yr);
+      if (isExpense) {
+        const fijos = store.state.budgetsByYear[yr]?.[mo]?.facturas || [];
+        const varios = store.state.budgetsByYear[yr]?.[mo]?.gastos || [];
+        const renderOpts = (arr, secKey) =>
+          arr
+            .map((c) => {
+              const sel = c.id === selectedId || (selectedName && c.name === selectedName);
+              return `<option value="${c.id}" data-sec="${secKey}" data-cat-name="${escapeHtml(c.name)}" ${sel ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`;
+            })
+            .join('');
+        return (
+          (fijos.length ? `<optgroup label="🏠 Gastos Fijos">${renderOpts(fijos, 'facturas')}</optgroup>` : '') +
+          (varios.length ? `<optgroup label="🛒 Gastos Varios">${renderOpts(varios, 'gastos')}</optgroup>` : '')
+        );
+      }
+      const list = store.state.budgetsByYear[yr]?.[mo]?.[tx.section] || [];
+      return list
+        .map((c) => {
+          const sel = c.id === selectedId || (selectedName && c.name === selectedName);
+          return `<option value="${c.id}" data-sec="${tx.section}" data-cat-name="${escapeHtml(c.name)}" ${sel ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`;
+        })
+        .join('');
+    }
 
     openModal(`
       <div class="card-header">
@@ -968,6 +1004,14 @@
         <button class="mini-btn" id="closeModalBtn">✕</button>
       </div>
       <form id="editTxForm" class="form-grid">
+        ${
+          canEditCategory
+            ? `<div class="field">
+                <label>Categoría</label>
+                <select id="etxCategory">${buildEditCategoryOptions(tx.date, tx.categoryId, tx.categoryName)}</select>
+              </div>`
+            : ''
+        }
         <div class="form-row-2">
           <div class="field">
             <label>Monto</label>
@@ -1035,6 +1079,16 @@
     `);
 
     document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    const etxCatEl = document.getElementById('etxCategory');
+    const etxDateEl = document.getElementById('etxDate');
+    if (etxCatEl && etxDateEl) {
+      etxDateEl.addEventListener('change', () => {
+        const curOpt = etxCatEl.selectedOptions[0];
+        const curId = etxCatEl.value;
+        const curName = curOpt?.dataset?.catName || tx.categoryName;
+        etxCatEl.innerHTML = buildEditCategoryOptions(etxDateEl.value, curId, curName);
+      });
+    }
     document.getElementById('editTxForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const updates = {
@@ -1044,6 +1098,12 @@
         description: document.getElementById('etxDesc').value,
         paymentSourceId: document.getElementById('etxSource').value
       };
+      if (etxCatEl && etxCatEl.value) {
+        const chosenOpt = etxCatEl.selectedOptions[0];
+        updates.categoryId = etxCatEl.value;
+        updates.categoryName = chosenOpt?.dataset?.catName || tx.categoryName;
+        if (chosenOpt?.dataset?.sec) updates.section = chosenOpt.dataset.sec;
+      }
       if (isDebtPay) {
         updates.targetId = document.getElementById('etxTargetDebt').value;
         updates.debtCurrency = document.getElementById('etxDebtCurrency').value;
@@ -2353,22 +2413,32 @@
             ? '¿A qué Cuenta de Banco entra este ingreso?'
             : '¿Con qué pagaste? (Cuenta de Banco o Tarjeta de Crédito)';
 
+        const prevCatVal = catSel.value;
+        const prevCatName = catSel.selectedOptions[0]?.dataset?.catName || '';
+        const prevNewCatText = newCatInput.value;
+
         const { yr, mo } = getActiveFormPeriod();
         // Mostrar ESTRICTAMENTE las categorías que pertenecen a la pestaña seleccionada (sin mezclar Gastos Fijos con Gastos Varios)
         const list = store.state.budgetsByYear[yr]?.[mo]?.[activeSection] || [];
+
+        const matchedByPrev =
+          prevCatVal && prevCatVal !== '__new__'
+            ? list.find((c) => c.id === prevCatVal || (prevCatName && c.name === prevCatName))
+            : null;
+        const targetSelectedId = matchedByPrev ? matchedByPrev.id : prefill.categoryId;
 
         catSel.innerHTML =
           list
             .map(
               (c) =>
-                `<option value="${c.id}" ${prefill.categoryId === c.id ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)} (Presup.: ${formatMoney(c.budget, primaryCurrency)})</option>`
+                `<option value="${c.id}" data-cat-name="${escapeHtml(c.name)}" ${targetSelectedId === c.id ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)} (Presup.: ${formatMoney(c.budget, primaryCurrency)})</option>`
             )
             .join('') + `<option value="__new__">+ Crear nueva categoría en ${SECTION_META[activeSection].label}...</option>`;
 
-        if (list.length === 0 || prefill.categoryName) {
+        if (list.length === 0 || prefill.categoryName || prevCatVal === '__new__') {
           catSel.value = '__new__';
           newCatInput.style.display = 'block';
-          newCatInput.value = prefill.categoryName || '';
+          newCatInput.value = prefill.categoryName || prevNewCatText || '';
           newCatInput.required = true;
         } else {
           newCatInput.style.display = 'none';
