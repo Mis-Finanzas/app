@@ -1430,6 +1430,13 @@
       if (updates.categoryName !== undefined && String(updates.categoryName).trim()) {
         tx.categoryName = String(updates.categoryName).trim();
       }
+      if (updates.categoryIcon !== undefined && String(updates.categoryIcon).trim()) {
+        tx.categoryIcon = String(updates.categoryIcon).trim();
+      } else if (updates.categoryId !== undefined || updates.section !== undefined) {
+        const list = this.state.budgetsByYear?.[tx.year]?.[tx.month]?.[tx.section] || [];
+        const matched = list.find((c) => c.id === tx.categoryId || (tx.categoryName && c.name === tx.categoryName));
+        if (matched && matched.icon) tx.categoryIcon = matched.icon;
+      }
       tx.amountInPrimary = this.convertAmount(tx.amount, tx.currency, this.state.settings.primaryCurrency);
       tx.updatedAt = nextTimestamp(tx.updatedAt, this.state.updatedAt);
 

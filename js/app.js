@@ -978,7 +978,7 @@
           arr
             .map((c) => {
               const sel = c.id === selectedId || (selectedName && c.name === selectedName);
-              return `<option value="${c.id}" data-sec="${secKey}" data-cat-name="${escapeHtml(c.name)}" ${sel ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`;
+              return `<option value="${c.id}" data-sec="${secKey}" data-cat-name="${escapeHtml(c.name)}" data-cat-icon="${escapeHtml(c.icon)}" ${sel ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`;
             })
             .join('');
         return (
@@ -990,7 +990,7 @@
       return list
         .map((c) => {
           const sel = c.id === selectedId || (selectedName && c.name === selectedName);
-          return `<option value="${c.id}" data-sec="${tx.section}" data-cat-name="${escapeHtml(c.name)}" ${sel ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`;
+          return `<option value="${c.id}" data-sec="${tx.section}" data-cat-name="${escapeHtml(c.name)}" data-cat-icon="${escapeHtml(c.icon)}" ${sel ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`;
         })
         .join('');
     }
@@ -1102,6 +1102,7 @@
         const chosenOpt = etxCatEl.selectedOptions[0];
         updates.categoryId = etxCatEl.value;
         updates.categoryName = chosenOpt?.dataset?.catName || tx.categoryName;
+        if (chosenOpt?.dataset?.catIcon) updates.categoryIcon = chosenOpt.dataset.catIcon;
         if (chosenOpt?.dataset?.sec) updates.section = chosenOpt.dataset.sec;
       }
       if (isDebtPay) {
